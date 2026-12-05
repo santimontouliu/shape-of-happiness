@@ -114,31 +114,41 @@ export function initControls({ data, store }) {
     });
   }
 
-  function sync(state) {
-    $('#selection-status').textContent = state.selectionMessage || '';
-    $('#selection-status').hidden = !state.selectionMessage;
-    const i = years.indexOf(state.year);
-    slider.value = i;
-    slider.setAttribute('aria-valuetext', String(state.year));
-    slider.style.setProperty('--progress', `${(i / (years.length - 1)) * 100}%`);
-    out.textContent = state.year;
-    regionList.querySelectorAll('input').forEach((inp) => (inp.checked = state.regions.includes(inp.value)));
-    legend.querySelectorAll('[data-region]').forEach((b) => b.setAttribute('aria-pressed', String(state.regions.includes(b.dataset.region))));
-    $('#region-count').textContent = state.regions.length ? `${state.regions.length} of ${REGIONS.length}` : 'All';
-    picker.querySelectorAll('input').forEach((inp) => (inp.checked = inp.value === state.x));
-    if (trailsBtn) {
+  function sync(state, changed) {
+    const affects = (key) => !changed || changed.has(key);
+    if (affects('selectionMessage')) {
+      const status = $('#selection-status');
+      status.textContent = state.selectionMessage || '';
+      status.hidden = !state.selectionMessage;
+    }
+    if (affects('year')) {
+      const i = years.indexOf(state.year);
+      slider.value = i;
+      slider.setAttribute('aria-valuetext', String(state.year));
+      slider.style.setProperty('--progress', `${(i / (years.length - 1)) * 100}%`);
+      out.textContent = state.year;
+    }
+    if (affects('regions')) {
+      regionList.querySelectorAll('input').forEach((inp) => (inp.checked = state.regions.includes(inp.value)));
+      legend.querySelectorAll('[data-region]').forEach((b) => b.setAttribute('aria-pressed', String(state.regions.includes(b.dataset.region))));
+      $('#region-count').textContent = state.regions.length ? `${state.regions.length} of ${REGIONS.length}` : 'All';
+    }
+    if (affects('x')) {
+      picker.querySelectorAll('input').forEach((inp) => (inp.checked = inp.value === state.x));
+    }
+    if (trailsBtn && affects('trails')) {
       trailsBtn.setAttribute('aria-pressed', String(Boolean(state.trails)));
     }
-    chips.innerHTML = state.sel.map((id, k) => {
-      const c = data.byId.get(id);
-      return `<span class="chip" style="--chip:${SLOT_COLORS[k]}"><span class="swatch"></span>${esc(c.name)}
-        <button type="button" data-remove="${id}" aria-label="Remove ${esc(c.name)}">×</button></span>`;
-    }).join('') || '<span class="chip-empty">Add up to 3 countries</span>';
+    if (affects('sel')) {
+      chips.innerHTML = state.sel.map((id, k) => {
+        const c = data.byId.get(id);
+        return `<span class="chip" style="--chip:${SLOT_COLORS[k]}"><span class="swatch"></span>${esc(c.name)}
+          <button type="button" data-remove="${id}" aria-label="Remove ${esc(c.name)}">×</button></span>`;
+      }).join('') || '<span class="chip-empty">Add up to 3 countries</span>';
+    }
   }
 
-  store.subscribe((s, changed) => {
-    if ([...changed].some((key) => !['hover', 'chapter', 'focus'].includes(key))) sync(s);
-  });
+  store.subscribe(sync);
   sync(store.get());
   return {
     prepareView() {
