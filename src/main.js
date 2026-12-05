@@ -43,7 +43,8 @@ async function main() {
   createDeepDive($('#deepdive-chart'), $('#deepdive-table'), ctx);
 
   // Text that reacts to state: insights, notes and the map's table fallback.
-  const renderText = (state) => {
+  const renderText = (state, changed) => {
+    const affects = (...keys) => !changed || keys.some((key) => changed.has(key));
     const ey = effectiveYear(data, state.year);
     $('#insight-map').innerHTML = mapInsight(data, state);
     $('#insight-explorer').innerHTML = factorInsight(data, state, ey);
@@ -53,29 +54,33 @@ async function main() {
     $('#explorer-scope').textContent = `${ey} · ${state.regions.length ? 'Selected regions' : 'All regions'} · Factor contributions`;
     $('#drivers-scope').textContent = `${ey} · Selected countries + unweighted world average`;
     $('#compare-scope').textContent = `2011–2025 · Selected countries · Marker: ${state.year}`;
-    const factor = FACTORS.find((f) => f.key === state.x);
-    renderTable($('#explorer-table'), `${factor.label} contribution and life evaluation, ${ey}`, [
-      { label: 'Country', value: (r) => r.c.name },
-      { label: 'Score', value: (r) => fmt.score(r.score) },
-      { label: `${factor.label} contribution`, value: (r) => fmt.score(r[factor.key]) },
-      { label: 'Population (latest available)', value: (r) => fmt.pop(r.c.pop) },
-      { label: 'Region', value: (r) => r.c.region.name },
-    ], d3.sort(data.rows(ey).filter((r) => regionActive(state, r.c) && r[factor.key] != null), (r) => r.rank));
+    if (affects('year', 'regions', 'x')) {
+      const factor = FACTORS.find((f) => f.key === state.x);
+      renderTable($('#explorer-table'), `${factor.label} contribution and life evaluation, ${ey}`, [
+        { label: 'Country', value: (r) => r.c.name },
+        { label: 'Score', value: (r) => fmt.score(r.score) },
+        { label: `${factor.label} contribution`, value: (r) => fmt.score(r[factor.key]) },
+        { label: 'Population (latest available)', value: (r) => fmt.pop(r.c.pop) },
+        { label: 'Region', value: (r) => r.c.region.name },
+      ], d3.sort(data.rows(ey).filter((r) => regionActive(state, r.c) && r[factor.key] != null), (r) => r.rank));
+    }
     const note = ey !== state.year ? `Factor breakdowns start in ${data.factorYears[0]}, so this chart shows ${ey}.` : '';
     document.querySelectorAll('[data-factor-note]').forEach((el) => {
       el.textContent = note;
       el.hidden = !note;
     });
-    const rows = d3.sort(data.rows(state.year).filter((r) => regionActive(state, r.c)), (r) => r.rank);
-    renderTable($('#map-table'), `Happiness ranking, ${state.year}`, [
-      { label: 'Country', value: (r) => r.c.name },
-      { label: 'Rank', value: (r) => r.rank },
-      { label: 'Score', value: (r) => fmt.score(r.score) },
-      { label: 'Region', value: (r) => r.c.region.name },
-    ], rows);
+    if (affects('year', 'regions')) {
+      const rows = d3.sort(data.rows(state.year).filter((r) => regionActive(state, r.c)), (r) => r.rank);
+      renderTable($('#map-table'), `Happiness ranking, ${state.year}`, [
+        { label: 'Country', value: (r) => r.c.name },
+        { label: 'Rank', value: (r) => r.rank },
+        { label: 'Score', value: (r) => fmt.score(r.score) },
+        { label: 'Region', value: (r) => r.c.region.name },
+      ], rows);
+    }
   };
   store.subscribe((s, changed) => {
-    if ([...changed].some((key) => !['hover', 'chapter', 'focus'].includes(key))) renderText(s);
+    if ([...changed].some((key) => !['hover', 'chapter', 'focus'].includes(key))) renderText(s, changed);
   });
   renderText(store.get());
 
